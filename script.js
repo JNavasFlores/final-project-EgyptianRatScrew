@@ -9,6 +9,8 @@ const challengeBox = document.getElementById('challenge');
 const turnDisplay = document.getElementById('turn-display');
 const difficultySelect = document.getElementById('difficulty');
 const resultBox = document.getElementById('result');
+const gameplay = document.getElementById('gameplay');
+const animationLayer = document.getElementById('animation-layer');
 
 const faceCards = {
     ACE: 4,
@@ -23,8 +25,8 @@ const difficulties = {
         reactionMin: 1200,
         reactionMax: 2200,
         mistakeChance: 0.05,
-        playMin: 1700,
-        playMax: 2500
+        playMin: 2200,
+        playMax: 3000
     },
 
     normal: {
@@ -32,8 +34,8 @@ const difficulties = {
         reactionMin: 750,
         reactionMax: 1400,
         mistakeChance: 0.05,
-        playMin: 1200,
-        playMax: 1900
+        playMin: 1800,
+        playMax: 2500
     },
 
     hard: {
@@ -41,12 +43,15 @@ const difficulties = {
         reactionMin: 400,
         reactionMax: 850,
         mistakeChance: 0,
-        playMin: 1000,
-        playMax: 1500
+        playMin: 1500,
+        playMax: 2200
     }
 };
 
 const inactivityTime = 3000;
+const slapPause = 3000;
+const collectionDuration = 1250;
+const penaltyDuration = 750;
 
 let players = [];
 let pile = [];
@@ -58,6 +63,7 @@ let difficulty = 'normal';
 let loading = false;
 let ready = false;
 let finished = false;
+let paused = false;
 
 let request = 0;
 let pileVersion = 0;
@@ -66,6 +72,10 @@ let playTimer = null;
 let collectionTimer = null;
 let inactivityTimer = null;
 let slapTimers = [];
+let animationTimers = [];
+
+let attemptedSlaps = new Set();
+
 
 function createPlayers() {
     return [
@@ -92,26 +102,34 @@ function createPlayers() {
     ];
 }
 
+
 function randomTime(min, max) {
-    return Math.floor(Math.random() * (max - min + 1)) + min;
+    return Math.floor(
+        Math.random() * (max - min + 1)
+    ) + min;
 }
+
 
 function getSettings() {
     return difficulties[difficulty];
 }
 
+
 function playerName(index) {
     return players[index].name;
 }
+
 
 function setMessage(text) {
     message.textContent = text;
 }
 
+
 function clearPlayTimer() {
     clearTimeout(playTimer);
     playTimer = null;
 }
+
 
 function clearSlapTimers() {
     for (const timer of slapTimers) {
@@ -124,6 +142,7 @@ function clearSlapTimers() {
     inactivityTimer = null;
 }
 
+
 function clearTimers() {
     clearPlayTimer();
     clearSlapTimers();
@@ -131,6 +150,41 @@ function clearTimers() {
     clearTimeout(collectionTimer);
     collectionTimer = null;
 }
+
+
+function clearAnimationTimers() {
+    for (const timer of animationTimers) {
+        clearTimeout(timer);
+    }
+
+    animationTimers = [];
+    animationLayer.replaceChildren();
+}
+
+
+function animationDelay(callback, duration) {
+    const expectedRequest = request;
+
+    const timer = setTimeout(() => {
+        if (expectedRequest !== request || finished) {
+            return;
+        }
+
+        callback();
+    }, duration);
+
+    animationTimers.push(timer);
+}
+
+
+function pauseGame() {
+    clearTimers();
+    paused = true;
+
+    playButton.disabled = true;
+    slapButton.disabled = true;
+}
+
 
 async function getData(url) {
     const response = await fetch(url);
@@ -148,14 +202,17 @@ async function getData(url) {
     return data;
 }
 
+
 async function startGame() {
     clearTimers();
+    clearAnimationTimers();
 
     const currentRequest = ++request;
 
     loading = true;
     ready = false;
     finished = false;
+    paused = false;
 
     players = createPlayers();
     pile = [];
@@ -163,11 +220,17 @@ async function startGame() {
     challenge = null;
     pendingCollection = null;
 
+    attemptedSlaps.clear();
+
     pileVersion++;
 
     difficulty = difficultySelect.value;
 
-    resultBox.hidden = true;
+    resultBox.classList.remove('visible');
+    resultBox.setAttribute('aria-hidden', 'true');
+    resultBox.inert = true;
+
+    gameplay.hidden = false;
 
     setMessage('Loading deck...');
     render();
@@ -187,7 +250,9 @@ async function startGame() {
 
         if (
             drawn.cards.length !== 52 ||
-            new Set(drawn.cards.map(card => card.code)).size !== 52
+            new Set(
+                drawn.cards.map(card => card.code)
+            ).size !== 52
         ) {
             throw new Error('Incomplete deck');
         }
@@ -196,9 +261,16 @@ async function startGame() {
             players[i % 4].deck.push(drawn.cards[i]);
         }
 
+        // Preload card images before they are played.
+        for (const card of drawn.cards) {
+            const image = new Image();
+            image.src = card.image;
+        }
+
         ready = true;
 
         setMessage('Your turn. Play a card.');
+
     } catch (error) {
         if (currentRequest !== request) {
             return;
@@ -209,9 +281,11 @@ async function startGame() {
         );
 
         console.error(error);
+
     } finally {
         if (currentRequest === request) {
             loading = false;
+
             render();
 
             if (ready) {
@@ -221,17 +295,22 @@ async function startGame() {
     }
 }
 
+
 function render() {
     for (let i = 0; i < players.length; i++) {
         const player = players[i];
 
-        const element = document.getElementById('player-' + i);
+        const element = document.getElementById(
+            'player-' + i
+        );
 
         const count = element.querySelector('.deck-count');
         const back = element.querySelector('.card-back');
         const status = element.querySelector('.player-status');
 
-        count.textContent = player.deck.length + ' cards';
+        count.textContent =
+            player.deck.length +
+            (player.deck.length === 1 ? ' card' : ' cards');
 
         back.hidden = player.deck.length === 0;
 
@@ -239,6 +318,7 @@ function render() {
             'active',
             ready &&
             !finished &&
+            !paused &&
             !player.eliminated &&
             turn === i &&
             pendingCollection === null
@@ -251,13 +331,16 @@ function render() {
 
         if (player.eliminated) {
             status.textContent = 'Out';
+
         } else if (
             ready &&
             !finished &&
+            !paused &&
             turn === i &&
             pendingCollection === null
         ) {
             status.textContent = 'Playing';
+
         } else {
             status.textContent = '';
         }
@@ -270,7 +353,9 @@ function render() {
 
     if (pendingCollection !== null) {
         challengeBox.textContent =
-            playerName(pendingCollection) + ' wins the challenge.';
+            playerName(pendingCollection) +
+            ' wins the challenge.';
+
     } else if (challenge) {
         challengeBox.textContent =
             challenge.rank +
@@ -279,28 +364,36 @@ function render() {
             ' must play ' +
             challenge.remaining +
             ' more card(s).';
+
     } else {
         challengeBox.textContent = 'No active challenge';
     }
 
     if (loading) {
         turnDisplay.textContent = 'Loading deck...';
-    } else if (finished) {
-        turnDisplay.textContent = 'Game over';
+
+    } else if (finished || paused) {
+        turnDisplay.textContent = '';
+
     } else if (!ready) {
         turnDisplay.textContent = 'Game unavailable';
+
     } else if (pendingCollection !== null) {
         turnDisplay.textContent = 'Collecting pile...';
+
     } else if (turn === 0) {
         turnDisplay.textContent = 'Your turn';
+
     } else {
-        turnDisplay.textContent = playerName(turn) + "'s turn";
+        turnDisplay.textContent =
+            playerName(turn) + "'s turn";
     }
 
     playButton.disabled =
         loading ||
         !ready ||
         finished ||
+        paused ||
         turn !== 0 ||
         players[0].eliminated ||
         players[0].deck.length === 0 ||
@@ -310,9 +403,11 @@ function render() {
         loading ||
         !ready ||
         finished ||
+        paused ||
         players[0].eliminated ||
         pile.length === 0;
 }
+
 
 function renderPile() {
     const visible = pile
@@ -334,11 +429,13 @@ function renderPile() {
         const img = document.createElement('img');
 
         img.src = entry.card.image;
-        img.alt = entry.card.value + ' of ' + entry.card.suit;
+        img.alt =
+            entry.card.value + ' of ' + entry.card.suit;
 
         pileBox.append(img);
     }
 }
+
 
 function nextPlayer(index) {
     for (let i = 1; i <= players.length; i++) {
@@ -354,6 +451,7 @@ function nextPlayer(index) {
 
     return -1;
 }
+
 
 function slapType() {
     const top = pile[pile.length - 1];
@@ -382,6 +480,7 @@ function slapType() {
     return null;
 }
 
+
 function checkCardCount() {
     const total = players.reduce(
         (sum, player) => sum + player.deck.length,
@@ -393,16 +492,18 @@ function checkCardCount() {
     }
 }
 
+
 function checkEliminations() {
     for (let i = 0; i < players.length; i++) {
         const player = players[i];
 
-        if (player.deck.length > 0 || player.eliminated) {
+        if (
+            player.deck.length > 0 ||
+            player.eliminated
+        ) {
             continue;
         }
 
-        // A player can still receive a pile from
-        // an unresolved face card challenge.
         if (challenge && challenge.owner === i) {
             continue;
         }
@@ -411,8 +512,6 @@ function checkEliminations() {
             continue;
         }
 
-        // Allow the current valid slap opportunity
-        // to resolve before eliminating a player.
         if (slapType()) {
             continue;
         }
@@ -427,6 +526,7 @@ function checkEliminations() {
 
     return false;
 }
+
 
 function checkWinner() {
     if (players[0].deck.length === 52) {
@@ -444,6 +544,7 @@ function checkWinner() {
     return false;
 }
 
+
 function scheduleTurn() {
     clearPlayTimer();
 
@@ -451,6 +552,7 @@ function scheduleTurn() {
         !ready ||
         loading ||
         finished ||
+        paused ||
         pendingCollection !== null
     ) {
         return;
@@ -465,9 +567,6 @@ function scheduleTurn() {
         const next = nextPlayer(Math.max(0, turn));
 
         if (next === -1) {
-            // No remaining cards can be played.
-            // Resolve the last pile instead of
-            // leaving the game stuck.
             if (pile.length > 0) {
                 const last = pile[pile.length - 1].player;
 
@@ -500,6 +599,7 @@ function scheduleTurn() {
         if (
             expectedRequest !== request ||
             finished ||
+            paused ||
             turn !== expectedPlayer ||
             pendingCollection !== null
         ) {
@@ -507,14 +607,17 @@ function scheduleTurn() {
         }
 
         playCard(expectedPlayer);
+
     }, delay);
 }
+
 
 function playCard(index) {
     if (
         !ready ||
         loading ||
         finished ||
+        paused ||
         turn !== index ||
         pendingCollection !== null ||
         players[index].eliminated ||
@@ -535,11 +638,14 @@ function playCard(index) {
     });
 
     pileVersion++;
+    attemptedSlaps.clear();
 
     const count = faceCards[card.value];
 
     const playedMessage =
-        (index === 0 ? 'You played ' : playerName(index) + ' played ') +
+        (index === 0
+            ? 'You played '
+            : playerName(index) + ' played ') +
         card.value +
         ' of ' +
         card.suit +
@@ -569,16 +675,14 @@ function playCard(index) {
             count +
             ' card(s).'
         );
+
     } else if (challenge) {
         challenge.remaining--;
 
-        if (challenge.remaining === 0) {
-            setMessage(playedMessage);
-            beginCollection(challenge.owner);
-            return;
-        }
-
-        if (players[index].deck.length === 0) {
+        if (
+            challenge.remaining === 0 ||
+            players[index].deck.length === 0
+        ) {
             setMessage(playedMessage);
             beginCollection(challenge.owner);
             return;
@@ -590,6 +694,7 @@ function playCard(index) {
             challenge.remaining +
             ' card(s) remaining.'
         );
+
     } else {
         turn = nextPlayer(index);
 
@@ -607,10 +712,16 @@ function playCard(index) {
     scheduleTurn();
 }
 
+
 function scheduleOpponentSlaps() {
     clearSlapTimers();
 
-    if (!ready || finished || pile.length === 0) {
+    if (
+        !ready ||
+        finished ||
+        paused ||
+        pile.length === 0
+    ) {
         return;
     }
 
@@ -621,7 +732,10 @@ function scheduleOpponentSlaps() {
     const expectedRequest = request;
 
     for (let i = 1; i < players.length; i++) {
-        if (players[i].eliminated) {
+        if (
+            players[i].eliminated ||
+            attemptedSlaps.has(i)
+        ) {
             continue;
         }
 
@@ -630,6 +744,7 @@ function scheduleOpponentSlaps() {
         if (type) {
             attemptsSlap =
                 Math.random() < settings.noticeChance;
+
         } else if (players[i].deck.length > 0) {
             attemptsSlap =
                 Math.random() < settings.mistakeChance;
@@ -649,25 +764,30 @@ function scheduleOpponentSlaps() {
                 expectedRequest !== request ||
                 expectedVersion !== pileVersion ||
                 finished ||
+                paused ||
                 players[i].eliminated
             ) {
                 return;
             }
 
             slapPile(i);
+
         }, delay);
 
         slapTimers.push(timer);
     }
 
-    // If the human leaves a valid slap on the
-    // table for three seconds, opponents notice it.
-    if (type && turn === 0 && pendingCollection === null) {
+    if (
+        type &&
+        turn === 0 &&
+        pendingCollection === null
+    ) {
         inactivityTimer = setTimeout(() => {
             if (
                 expectedRequest !== request ||
                 expectedVersion !== pileVersion ||
                 finished ||
+                paused ||
                 turn !== 0 ||
                 !slapType()
             ) {
@@ -675,13 +795,14 @@ function scheduleOpponentSlaps() {
             }
 
             forceOpponentSlap(expectedVersion);
+
         }, inactivityTime);
     }
 }
 
+
 function forceOpponentSlap(expectedVersion) {
     const settings = getSettings();
-
     const expectedRequest = request;
 
     for (let i = 1; i < players.length; i++) {
@@ -699,6 +820,7 @@ function forceOpponentSlap(expectedVersion) {
                 expectedRequest !== request ||
                 expectedVersion !== pileVersion ||
                 finished ||
+                paused ||
                 players[i].eliminated ||
                 !slapType()
             ) {
@@ -706,17 +828,214 @@ function forceOpponentSlap(expectedVersion) {
             }
 
             slapPile(i);
+
         }, delay);
 
         slapTimers.push(timer);
     }
 }
 
+
+/* Animation functions */
+
+function getDeckPosition(index) {
+    const player = document.getElementById(
+        'player-' + index
+    );
+
+    const back = player.querySelector('.card-back');
+
+    if (back.hidden) {
+        return player
+            .querySelector('.deck-row')
+            .getBoundingClientRect();
+    }
+
+    return back.getBoundingClientRect();
+}
+
+
+function createAnimatedCard(imageSource, bounds) {
+    const layerBounds =
+        animationLayer.getBoundingClientRect();
+
+    const card = document.createElement('div');
+    card.className = 'animated-card';
+
+    card.style.left =
+        bounds.left - layerBounds.left + 'px';
+
+    card.style.top =
+        bounds.top - layerBounds.top + 'px';
+
+    card.style.width = bounds.width + 'px';
+    card.style.height = bounds.height + 'px';
+
+    const inner = document.createElement('div');
+    inner.className = 'animated-inner';
+
+    if (imageSource) {
+        const face = document.createElement('img');
+
+        face.className = 'animated-face';
+        face.src = imageSource;
+        face.alt = '';
+
+        inner.append(face);
+    }
+
+    const back = document.createElement('div');
+
+    back.className = 'card-back animated-back';
+
+    inner.append(back);
+    card.append(inner);
+    animationLayer.append(card);
+
+    return card;
+}
+
+
+function animateCollection(index, type) {
+    const images = Array.from(
+        pileBox.querySelectorAll('img')
+    );
+
+    if (images.length === 0) {
+        return;
+    }
+
+    const pileBounds = pileBox.getBoundingClientRect();
+    const destination = getDeckPosition(index);
+
+    const centerX =
+        pileBounds.left + pileBounds.width / 2;
+
+    const centerY =
+        pileBounds.top + pileBounds.height / 2;
+
+    const destinationX =
+        destination.left + destination.width / 2;
+
+    const destinationY =
+        destination.top + destination.height / 2;
+
+    const last = images.length - 1;
+
+    if (type === 'Double' && images.length >= 2) {
+        images[last].classList.add('matching');
+        images[last - 1].classList.add('matching');
+
+    } else if (
+        type === 'Sandwich' &&
+        images.length >= 3
+    ) {
+        images[last].classList.add('matching');
+        images[last - 2].classList.add('matching');
+    }
+
+    for (const image of images) {
+        const bounds = image.getBoundingClientRect();
+
+        const card = createAnimatedCard(
+            image.src,
+            bounds
+        );
+
+        const cardX = bounds.left + bounds.width / 2;
+        const cardY = bounds.top + bounds.height / 2;
+
+        card.style.setProperty(
+            '--gather-x',
+            centerX - cardX + 'px'
+        );
+
+        card.style.setProperty(
+            '--gather-y',
+            centerY - cardY + 'px'
+        );
+
+        card.style.setProperty(
+            '--destination-x',
+            destinationX - cardX + 'px'
+        );
+
+        card.style.setProperty(
+            '--destination-y',
+            destinationY - cardY + 'px'
+        );
+
+        const scale = destination.width > 0
+            ? Math.min(destination.width / bounds.width, 1)
+            : 0.6;
+
+        card.style.setProperty(
+            '--destination-scale',
+            scale
+        );
+
+        if (image.classList.contains('matching')) {
+            const face = card.querySelector('.animated-face');
+
+            face.style.outline = '3px solid #d7bd84';
+        }
+
+        image.style.visibility = 'hidden';
+
+        card.classList.add('collecting');
+    }
+}
+
+
+function animatePenalty(index, amount) {
+    const source = getDeckPosition(index);
+    const destination = pileBox.getBoundingClientRect();
+
+    for (let i = 0; i < amount; i++) {
+        const card = createAnimatedCard(null, source);
+
+        const destinationX =
+            destination.left +
+            destination.width / 2 -
+            source.width / 2 -
+            source.left +
+            i * 8;
+
+        const destinationY =
+            destination.top +
+            destination.height / 2 -
+            source.height / 2 -
+            source.top;
+
+        card.style.setProperty(
+            '--destination-x',
+            destinationX + 'px'
+        );
+
+        card.style.setProperty(
+            '--destination-y',
+            destinationY + 'px'
+        );
+
+        card.style.animationDelay = i * 150 + 'ms';
+
+        card.classList.add('penalty-card');
+    }
+
+    animationDelay(() => {
+        animationLayer.replaceChildren();
+    }, penaltyDuration);
+}
+
+
+/* Slaps and pile collection */
+
 function slapPile(index) {
     if (
         !ready ||
         loading ||
         finished ||
+        paused ||
         players[index].eliminated ||
         pile.length === 0
     ) {
@@ -726,11 +1045,26 @@ function slapPile(index) {
     const type = slapType();
 
     if (type) {
-        collectPile(index, type + '!');
+        collectPile(index, type + '!', type);
         return;
     }
 
-    const penalty = players[index].deck.splice(0, 2);
+    if (players[index].deck.length === 0) {
+        return;
+    }
+
+    pauseGame();
+
+    attemptedSlaps.add(index);
+
+    const amount = Math.min(
+        players[index].deck.length,
+        2
+    );
+
+    animatePenalty(index, amount);
+
+    const penalty = players[index].deck.splice(0, amount);
 
     pile.unshift(
         ...penalty.map(card => ({
@@ -743,43 +1077,52 @@ function slapPile(index) {
     if (index === 0) {
         setMessage(
             'Incorrect slap. You placed ' +
-            penalty.length +
+            amount +
             ' card(s) underneath the pile.'
         );
+
     } else {
         setMessage(
             playerName(index) +
             ' slapped incorrectly and lost ' +
-            penalty.length +
+            amount +
             ' card(s).'
         );
     }
 
     checkCardCount();
+    render();
 
-    if (checkEliminations() || checkWinner()) {
-        return;
-    }
+    animationDelay(() => {
+        paused = false;
 
-    // A failed slap does not change the turn
-    // unless the current player runs out of cards.
-    if (
-        pendingCollection === null &&
-        players[turn]?.deck.length === 0
-    ) {
-        clearPlayTimer();
-
-        if (challenge) {
-            beginCollection(challenge.owner);
+        if (checkEliminations() || checkWinner()) {
             return;
         }
 
-        turn = nextPlayer(turn);
-        scheduleTurn();
-    }
+        if (pendingCollection !== null) {
+            beginCollection(pendingCollection);
+            return;
+        }
 
-    render();
+        if (players[turn]?.deck.length === 0) {
+            if (challenge) {
+                beginCollection(challenge.owner);
+                return;
+            }
+
+            turn = nextPlayer(turn);
+        }
+
+        render();
+
+        // Resume the turn without rolling another
+        // set of incorrect slaps for the same card.
+        scheduleTurn();
+
+    }, slapPause);
 }
+
 
 function beginCollection(index) {
     clearTimers();
@@ -794,8 +1137,6 @@ function beginCollection(index) {
 
     render();
 
-    // Give everyone time to slap a valid double
-    // or sandwich before the pile is collected.
     scheduleOpponentSlaps();
 
     const expectedVersion = pileVersion;
@@ -808,37 +1149,32 @@ function beginCollection(index) {
             expectedRequest !== request ||
             expectedVersion !== pileVersion ||
             finished ||
+            paused ||
             pendingCollection !== index
         ) {
             return;
         }
 
         collectPile(index, 'Challenge complete.');
+
     }, delay);
 }
 
-function collectPile(index, reason) {
-    if (finished || pile.length === 0) {
+
+function collectPile(index, reason, type = null) {
+    if (
+        finished ||
+        paused ||
+        pile.length === 0
+    ) {
         return;
     }
 
-    clearTimers();
+    pauseGame();
 
     const count = pile.length;
 
-    players[index].deck.push(
-        ...pile.map(entry => entry.card)
-    );
-
-    players[index].eliminated = false;
-
-    pile = [];
-    pileVersion++;
-
-    challenge = null;
-    pendingCollection = null;
-
-    turn = index;
+    animateCollection(index, type);
 
     if (index === 0) {
         setMessage(
@@ -847,6 +1183,7 @@ function collectPile(index, reason) {
             count +
             ' card(s).'
         );
+
     } else {
         setMessage(
             reason +
@@ -858,50 +1195,103 @@ function collectPile(index, reason) {
         );
     }
 
-    checkCardCount();
+    turnDisplay.textContent = '';
 
-    if (checkEliminations() || checkWinner()) {
-        return;
-    }
+    animationDelay(() => {
+        players[index].deck.push(
+            ...pile.map(entry => entry.card)
+        );
 
-    render();
-    scheduleTurn();
+        players[index].eliminated = false;
+
+        pile = [];
+        pileVersion++;
+
+        attemptedSlaps.clear();
+
+        challenge = null;
+        pendingCollection = null;
+
+        turn = index;
+
+        animationLayer.replaceChildren();
+
+        checkCardCount();
+        render();
+
+    }, collectionDuration);
+
+    const totalPause = type
+        ? slapPause
+        : collectionDuration + 500;
+
+    animationDelay(() => {
+        paused = false;
+
+        if (checkEliminations() || checkWinner()) {
+            return;
+        }
+
+        render();
+        scheduleTurn();
+
+    }, totalPause);
 }
+
+
+/* End of game */
 
 function endGame(won, winner = null) {
     clearTimers();
+    clearAnimationTimers();
 
     finished = true;
+    paused = false;
 
-    const title = document.getElementById('result-title');
-    const resultMessage = document.getElementById('result-message');
+    const title = document.getElementById(
+        'result-title'
+    );
+
+    const resultMessage = document.getElementById(
+        'result-message'
+    );
 
     if (won) {
-        title.textContent = 'You Win!';
+        title.textContent = 'You Won';
 
         resultMessage.textContent =
             'You collected all 52 cards.';
 
-        setMessage('You win!');
     } else {
-        title.textContent = 'You Lose';
+        title.textContent = 'You Lost';
 
         if (winner !== null) {
             resultMessage.textContent =
                 playerName(winner) +
                 ' collected all 52 cards.';
+
         } else {
             resultMessage.textContent =
                 'You ran out of cards.';
         }
-
-        setMessage(resultMessage.textContent);
     }
 
-    resultBox.hidden = false;
+    // Remove the message box and both gameplay buttons.
+    message.textContent = '';
+    gameplay.hidden = true;
 
     render();
+
+    // Display the result directly over the table.
+    resultBox.inert = false;
+    resultBox.setAttribute('aria-hidden', 'false');
+    resultBox.classList.add('visible');
+
+    document.getElementById('play-again').focus({
+        preventScroll: true
+    });
 }
+
 
 function restartGame() {
     if (ready && !finished) {
@@ -916,6 +1306,9 @@ function restartGame() {
 
     startGame();
 }
+
+
+/* Controls */
 
 playButton.addEventListener('click', () => {
     playCard(0);
@@ -942,6 +1335,8 @@ document.getElementById('play-again').addEventListener(
 
 document.addEventListener('keydown', event => {
     if (
+        finished ||
+        paused ||
         event.repeat ||
         event.ctrlKey ||
         event.altKey ||
@@ -954,6 +1349,7 @@ document.addEventListener('keydown', event => {
     if (event.code === 'Space') {
         event.preventDefault();
         playCard(0);
+
     } else if (event.key.toLowerCase() === 'f') {
         event.preventDefault();
         slapPile(0);

@@ -18,31 +18,37 @@
 
         <div class="settings">
             <label for="difficulty">Difficulty</label>
+
             <select id="difficulty">
                 <option value="easy">Easy</option>
                 <option value="normal" selected>Normal</option>
                 <option value="hard">Hard</option>
             </select>
+
             <button id="new-game" type="button">New Game</button>
         </div>
 
-        <section class="table" aria-label="Card table">
+        <section class="table" id="table" aria-label="Card table">
 
             <div class="player player-top" id="player-2">
                 <span class="player-name">Player 3</span>
+
                 <div class="deck-row">
                     <div class="card-back" aria-hidden="true"></div>
                     <span class="deck-count">13 cards</span>
                 </div>
+
                 <span class="player-status"></span>
             </div>
 
             <div class="player player-left" id="player-1">
                 <span class="player-name">Player 2</span>
+
                 <div class="deck-row">
                     <div class="card-back" aria-hidden="true"></div>
                     <span class="deck-count">13 cards</span>
                 </div>
+
                 <span class="player-status"></span>
             </div>
 
@@ -61,47 +67,60 @@
 
             <div class="player player-right" id="player-3">
                 <span class="player-name">Player 4</span>
+
                 <div class="deck-row">
                     <div class="card-back" aria-hidden="true"></div>
                     <span class="deck-count">13 cards</span>
                 </div>
+
                 <span class="player-status"></span>
             </div>
 
             <div class="player player-bottom" id="player-0">
                 <span class="player-name">You</span>
+
                 <div class="deck-row">
                     <div class="card-back" aria-hidden="true"></div>
                     <span class="deck-count">13 cards</span>
                 </div>
+
                 <span class="player-status"></span>
             </div>
 
+            <div id="animation-layer" aria-hidden="true"></div>
+
+            <section id="result" aria-hidden="true" inert>
+                <div class="result-content">
+                    <h2 id="result-title"></h2>
+                    <p id="result-message"></p>
+
+                    <button id="play-again" type="button">
+                        Play Again
+                    </button>
+                </div>
+            </section>
+
         </section>
 
-        <p id="message" role="status" aria-live="polite">
-            Loading deck...
-        </p>
+        <div id="gameplay">
 
-        <div class="controls">
-            <button id="play" type="button" disabled>
-                Play Card
-                <small>SPACE</small>
-            </button>
+            <p id="message" role="status" aria-live="polite">
+                Loading deck...
+            </p>
 
-            <button id="slap" type="button" disabled>
-                Slap Pile
-                <small>F</small>
-            </button>
+            <div class="controls">
+                <button id="play" type="button" disabled>
+                    Play Card
+                    <small>SPACE</small>
+                </button>
+
+                <button id="slap" type="button" disabled>
+                    Slap Pile
+                    <small>F</small>
+                </button>
+            </div>
+
         </div>
-
-        <section id="result" hidden>
-            <h2 id="result-title"></h2>
-            <p id="result-message"></p>
-            <button id="play-again" type="button">
-                Play Again
-            </button>
-        </section>
 
     </main>
 </body>
