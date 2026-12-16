@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Practice doubles, sandwiches and face card challenges in Egyptian Rat Screw.">
+  <title>Egyptian Rat Screw</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="script.js" defer></script>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Egyptian Rat Screw</h1>
+    <button id="restart" class="restart" type="button">Restart</button>
+  </header>
+  <section class="table" aria-label="Card table">
+    <div class="challenge" id="challenge">No active challenge</div>
+    <div class="center">
+      <div id="pile" class="pile" aria-label="Most recent cards"></div>
+      <p id="pile-count">0 cards in pile</p>
+    </div>
+    <div class="player">
+      <span>You</span>
+      <div class="deck-row">
+        <div id="deck-back" class="card-back" aria-hidden="true"></div>
+        <span id="deck-count">0 cards</span>
+      </div>
+    </div>
+  </section>
+  <p id="message" role="status" aria-live="polite">Loading deck...</p>
+  <div class="controls">
+    <button id="play" type="button" disabled>Play Card <small>SPACE</small></button>
+    <button id="slap" type="button" disabled>Slap Pile <small>F</small></button>
+    <button id="collect" type="button" hidden>Collect Pile</button>
+  </div>
+  <div class="practice">
+    <label for="scenario">Practice setup</label>
+    <select id="scenario">
+      <option value="random">Shuffled deck</option>
+      <option value="double">Double</option>
+      <option value="sandwich">Sandwich</option>
+      <option value="ace">Ace challenge</option>
+      <option value="king">King challenge</option>
+      <option value="queen">Queen challenge</option>
+      <option value="jack">Jack challenge</option>
+      <option value="replace">Challenge replacement</option>
+      <option value="penalty">Failed slap</option>
+    </select>
+    <button id="setup" type="button">Load setup</button>
+  </div>
+</main>
+</body>
+</html>
