@@ -13,115 +13,357 @@
     <main>
         <header>
             <h1>Egyptian Rat Screw</h1>
-            <button id="restart" type="button">Restart</button>
+
+            <div class="header-buttons">
+                <button id="music-toggle" class="icon-button" type="button"
+                  title="Music" aria-label="Music"
+                  aria-expanded="false" aria-controls="music-panel">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M9 18V5l12-3v13M9 9l12-3"
+                            fill="none" stroke="currentColor" stroke-width="1.7"/>
+                        <ellipse cx="5.5" cy="18" rx="3.5" ry="2.5"
+                            fill="currentColor"/>
+                        <ellipse cx="17.5" cy="15" rx="3.5" ry="2.5"
+                            fill="currentColor"/>
+                    </svg>
+                </button>
+
+                <button id="concede" class="icon-button" type="button"
+                    title="Concede" aria-label="Concede" hidden>
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M5 22V2" stroke="white" stroke-width="2"/>
+                        <path d="M6 3C11-1 16 7 22 3V14C16 18 11 10 6 14Z"
+                            fill="white"/>
+                    </svg>
+                </button>
+            </div>
         </header>
 
-        <div class="settings">
-            <label for="difficulty">Difficulty</label>
+        <div class="game-layout">
+            <div class="game-area">
+                <section class="table" id="table" aria-label="Card table">
 
-            <select id="difficulty">
-                <option value="easy">Easy</option>
-                <option value="normal" selected>Normal</option>
-                <option value="hard">Hard</option>
-            </select>
+                    <div id="board">
+                        <div class="player player-top" id="player-2">
+                            <span class="player-name">Player 3</span>
+                            <div class="deck-row">
+                                <div class="card-back"></div>
+                                <span class="deck-count">13 cards</span>
+                            </div>
+                        </div>
 
-            <button id="new-game" type="button">New Game</button>
-        </div>
+                        <div class="player player-left" id="player-1">
+                            <span class="player-name">Player 2</span>
+                            <div class="deck-row">
+                                <div class="card-back"></div>
+                                <span class="deck-count">13 cards</span>
+                            </div>
+                        </div>
 
-        <section class="table" id="table" aria-label="Card table">
+                        <div class="center">
+                            <div id="challenge" class="challenge" role="status" aria-live="polite"></div>
+                            <div id="pile" class="pile"></div>
+                            <p id="pile-count">0 cards in pile</p>
+                            <p id="turn-display"></p>
+                        </div>
 
-            <div class="player player-top" id="player-2">
-                <span class="player-name">Player 3</span>
+                        <div class="player player-right" id="player-3">
+                            <span class="player-name">Player 4</span>
+                            <div class="deck-row">
+                                <div class="card-back"></div>
+                                <span class="deck-count">13 cards</span>
+                            </div>
+                        </div>
 
-                <div class="deck-row">
-                    <div class="card-back" aria-hidden="true"></div>
-                    <span class="deck-count">13 cards</span>
+                        <div class="player player-bottom" id="player-0">
+                            <span class="player-name">You</span>
+                            <div class="deck-row">
+                                <div class="card-back"></div>
+                                <span class="deck-count">13 cards</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="central-deck" class="card-back" hidden></div>
+                    <div id="animation-layer" aria-hidden="true"></div>
+
+                    <section id="main-menu" class="screen visible">
+                        <div class="title-art">
+                            <div class="title-card card-back"></div>
+
+                            <div class="title-card title-face">
+                                <span class="top-rank">A</span>
+                                <span class="large-suit">♠</span>
+                                <span class="bottom-rank">A</span>
+                            </div>
+                        </div>
+
+                        <div class="title-menu">
+                            <h2>Egyptian<br>Rat Screw</h2>
+                            <div class="menu-buttons">
+                                <button id="start" type="button">
+                                    Play Game
+                                </button>
+                                <button id="how-to" class="red" type="button">
+                                    How to Play
+                                </button>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section id="difficulty-menu" class="screen">
+                        <div class="difficulty-content">
+                            <h2>Select Difficulty</h2>
+
+                            <button class="difficulty easy" data-level="easy" type="button">
+                                Easy
+                                <small>Opponents react slowly and make mistakes.</small>
+                            </button>
+
+                            <button class="difficulty normal" data-level="normal" type="button">
+                                Normal
+                                <small>Opponents react normally and make mistakes.</small>
+                            </button>
+
+                            <button class="difficulty hard" data-level="hard" type="button">
+                                Hard
+                                <small>Opponents react quick, and never make mistakes.</small>
+                            </button>
+
+                            <button id="difficulty-back" class="back-button" type="button">
+                                Back
+                            </button>
+                        </div>
+                    </section>
+
+                    <section id="guide" class="screen">
+                        <div class="guide-content">
+                            <h2>How to Play</h2>
+
+                            <h3>The Objective</h3>
+                            <p>Collect all 52 cards before your opponents do.</p>
+
+                            <h3>Playing Cards</h3>
+                            <p>
+                                Each player starts with 13 cards. Take turns clockwise,
+                                placing the top card of your deck face up in the center pile.
+                                The player who collects the pile takes the next turn.
+                            </p>
+
+                            <h3>Slapping the Pile</h3>
+                            <p>
+                                Any player can slap the pile when a double or sandwich
+                                appears, even when it is not their turn. The first player
+                                to slap correctly collects the entire pile.
+                            </p>
+
+                            <div class="example">
+                                <h4>Double</h4>
+                                <div class="example-cards">
+                                    <div class="example-card matching">
+                                        7<span>♣</span>
+                                    </div>
+                                    <div class="example-card red-suit matching">
+                                        7<span>♥</span>
+                                    </div>
+                                </div>
+                                <p>Two consecutive cards of the same rank.</p>
+                            </div>
+
+                            <div class="example">
+                                <h4>Sandwich</h4>
+                                <div class="example-cards">
+                                    <div class="example-card matching">
+                                        9<span>♠</span>
+                                    </div>
+                                    <div class="example-card red-suit">
+                                        4<span>♦</span>
+                                    </div>
+                                    <div class="example-card matching">
+                                        9<span>♣</span>
+                                    </div>
+                                </div>
+                                <p>Two cards of the same rank separated by one card.</p>
+                            </div>
+
+                            <p>
+                                An incorrect slap costs two cards from your deck.
+                                These cards are placed face down underneath the pile.
+                                If you have only one card left, you lose that card.
+                            </p>
+
+                            <h3>Face Cards and Aces</h3>
+                            <p>
+                                Playing a face card or Ace forces the next player
+                                to play a certain number of cards.
+                            </p>
+
+                            <table class="challenge-table">
+                                <tbody>
+                                    <tr><td>Ace</td><td>4 cards</td></tr>
+                                    <tr><td>King</td><td>3 cards</td></tr>
+                                    <tr><td>Queen</td><td>2 cards</td></tr>
+                                    <tr><td>Jack</td><td>1 card</td></tr>
+                                </tbody>
+                            </table>
+
+                            <p>
+                                If the challenged player plays another face card or Ace,
+                                a new challenge begins for the next player.
+                            </p>
+
+                            <p>
+                                If the challenged player fails to play a face card or Ace
+                                within the required number of cards, the player who
+                                issued the challenge collects the entire pile.
+                            </p>
+
+                            <p>A valid slap can interrupt a challenge.</p>
+
+                            <h3>Winning and Losing</h3>
+                            <p>
+                                Collect all 52 cards to win. If you run out of cards
+                                and have no remaining opportunity to collect the pile,
+                                you lose.
+                            </p>
+
+                            <h3>Controls</h3>
+                            <p><kbd>SPACE</kbd> Play Card</p>
+                            <p><kbd>F</kbd> Slap Pile</p>
+
+                            <button id="guide-back" class="back-button" type="button">
+                                Back
+                            </button>
+                        </div>
+                    </section>
+
+                    <section id="concede-menu" class="screen overlay">
+                        <div class="result-content">
+                            <h2>Concede?</h2>
+                            <p>End the current game?</p>
+
+                            <button id="confirm-concede" class="red" type="button">
+                                Concede
+                            </button>
+
+                            <button id="cancel-concede" type="button">
+                                Keep Playing
+                            </button>
+                        </div>
+                    </section>
+
+                    <section id="result" class="screen overlay">
+                        <div class="result-content">
+                            <h2 id="result-title"></h2>
+                            <p id="result-message"></p>
+
+                            <button id="play-again" type="button">
+                                Play Again
+                            </button>
+
+                            <button id="return-menu" class="red" type="button">
+                                Main Menu
+                            </button>
+                        </div>
+                    </section>
+
+                    <section id="loading-screen" class="screen overlay">
+                        <div class="result-content">
+                            <p id="loading-message">Shuffling deck...</p>
+                            <button id="retry" type="button" hidden>
+                                Try Again
+                            </button>
+                            <button id="loading-back" class="red" type="button" hidden>
+                                Back
+                            </button>
+                        </div>
+                    </section>
+                </section>
+
+                <div id="gameplay" hidden>
+
+
+                    <div class="controls">
+                        <button id="play" type="button" disabled>
+                            Play Card
+                            <small>SPACE</small>
+                        </button>
+
+                        <button id="slap" class="red" type="button" disabled>
+                            Slap Pile
+                            <small>F</small>
+                        </button>
+                    </div>
                 </div>
-
-                <span class="player-status"></span>
             </div>
 
-            <div class="player player-left" id="player-1">
-                <span class="player-name">Player 2</span>
+            <aside id="music-panel" aria-label="Music player" hidden>
+                <div id="track-name">Casino</div>
 
-                <div class="deck-row">
-                    <div class="card-back" aria-hidden="true"></div>
-                    <span class="deck-count">13 cards</span>
+                <input id="music-progress" type="range"
+                    min="0" max="100" value="0" aria-label="Track progress">
+
+                <div class="music-times">
+                    <span id="elapsed">0:00</span>
+                    <span id="duration">0:00</span>
                 </div>
 
-                <span class="player-status"></span>
-            </div>
+                <div class="music-controls">
+                    <button id="shuffle" type="button" title="Shuffle"
+                        aria-label="Shuffle" aria-pressed="false">
+                        <svg viewBox="0 0 24 24">
+                            <path d="M3 6h3c5 0 7 12 12 12h3M17 14l4 4-4 4M3 18h3c5 0 7-12 12-12h3M17 2l4 4-4 4"/>
+                        </svg>
+                    </button>
 
-            <div class="center">
-                <div id="challenge" class="challenge">
-                    No active challenge
-                </div>
+                    <button id="previous" type="button" title="Previous track"
+                        aria-label="Previous track">
+                        <svg viewBox="0 0 24 24">
+                            <path d="M5 4v16M19 4L8 12l11 8Z"/>
+                        </svg>
+                    </button>
 
-                <div id="pile" class="pile"
-                     aria-label="Most recent cards">
-                </div>
+                    <button id="music-play" type="button" title="Play or pause"
+                        aria-label="Play music">
+                        <span id="music-play-symbol">▶</span>
+                    </button>
 
-                <p id="pile-count">0 cards in pile</p>
-                <p id="turn-display">Loading deck...</p>
-            </div>
+                    <button id="next" type="button" title="Next track"
+                        aria-label="Next track">
+                        <svg viewBox="0 0 24 24">
+                            <path d="M19 4v16M5 4l11 8-11 8Z"/>
+                        </svg>
+                    </button>
 
-            <div class="player player-right" id="player-3">
-                <span class="player-name">Player 4</span>
-
-                <div class="deck-row">
-                    <div class="card-back" aria-hidden="true"></div>
-                    <span class="deck-count">13 cards</span>
-                </div>
-
-                <span class="player-status"></span>
-            </div>
-
-            <div class="player player-bottom" id="player-0">
-                <span class="player-name">You</span>
-
-                <div class="deck-row">
-                    <div class="card-back" aria-hidden="true"></div>
-                    <span class="deck-count">13 cards</span>
-                </div>
-
-                <span class="player-status"></span>
-            </div>
-
-            <div id="animation-layer" aria-hidden="true"></div>
-
-            <section id="result" aria-hidden="true" inert>
-                <div class="result-content">
-                    <h2 id="result-title"></h2>
-                    <p id="result-message"></p>
-
-                    <button id="play-again" type="button">
-                        Play Again
+                    <button id="repeat" type="button" title="Repeat track"
+                        aria-label="Repeat track" aria-pressed="false">
+                        <svg viewBox="0 0 24 24">
+                            <path d="M18 3l3 4-3 4M21 7H7a4 4 0 0 0-4 4M6 21l-3-4 3-4M3 17h14a4 4 0 0 0 4-4"/>
+                        </svg>
                     </button>
                 </div>
-            </section>
 
-        </section>
+                <div class="volume-settings">
+                    <div class="volume-label">
+                        <label for="music-volume">Music</label>
+                        <span id="music-volume-label">40%</span>
+                    </div>
 
-        <div id="gameplay">
+                    <input id="music-volume" type="range"
+                        min="0" max="100" value="40">
 
-            <p id="message" role="status" aria-live="polite">
-                Loading deck...
-            </p>
+                    <div class="volume-label">
+                        <label for="effects-volume">Sound effects</label>
+                        <span id="effects-volume-label">75%</span>
+                    </div>
 
-            <div class="controls">
-                <button id="play" type="button" disabled>
-                    Play Card
-                    <small>SPACE</small>
-                </button>
-
-                <button id="slap" type="button" disabled>
-                    Slap Pile
-                    <small>F</small>
-                </button>
-            </div>
-
+                    <input id="effects-volume" type="range"
+                        min="0" max="100" value="75">
+                </div>
+            </aside>
         </div>
 
+        <audio id="background-music" preload="metadata"></audio>
     </main>
 </body>
 </html>
